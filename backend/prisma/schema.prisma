@@ -1,0 +1,35 @@
+// Prismaスキーマ定義
+// db.instructions.md に基づくデータモデル
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id            Int      @id @default(autoincrement())
+  category_name String   @db.VarChar(100) @unique @map("category_name")
+  createdAt     DateTime @default(now()) @db.DateTime(0) @map("created_at")
+  updatedAt     DateTime @default(now()) @db.DateTime(0) @map("updated_at")
+  images        Image[]
+
+  @@map("categories")
+}
+
+model Image {
+  id         Int      @id @default(autoincrement())
+  filename   String   @db.VarChar(255)
+  fileSize   Int      @map("file_size")
+  s3Url      String   @map("s3_url") @db.VarChar(500)
+  categoryId Int      @map("category_id")
+  uploadedAt DateTime @map("uploaded_at")
+  createdAt  DateTime @default(now()) @db.DateTime(0) @map("created_at")
+  updatedAt  DateTime @default(now()) @db.DateTime(0) @map("updated_at")
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("images")
+}

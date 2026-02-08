@@ -1,0 +1,3 @@
+mysql-data/
+localstack-data/
+.DS_Store

@@ -1,0 +1,20 @@
+# Node.js
+node_modules/
+
+# Python (Virtual Environment)
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+generated/
+
+# Environment variables
+.env
+.env.test
+
+# OS files
+.DS_Store
+
+dist/
+

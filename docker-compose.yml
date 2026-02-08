@@ -1,0 +1,63 @@
+version: "3.8"
+
+services:
+  localstack:
+    image: localstack/localstack
+    container_name: localstack-s3
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - DEBUG=1
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock" # Dockerソケットをマウント
+      - "./localstack-data:/var/lib/localstack" # ホスト側のtmpディレクトリと同期させる（Busyエラー回避のため推奨）
+    networks:
+      - imgapp-net
+
+  mysql:
+    image: mysql:8
+    container_name: mysql-imgapp
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=imgapp
+      - MYSQL_USER=imguser
+      - MYSQL_PASSWORD=imgpass
+    volumes:
+      - "./mysql-data:/var/lib/mysql"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - imgapp-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend-imgapp
+    ports:
+      - "3001:3001"
+    environment:
+      - DATABASE_URL=mysql://imguser:imgpass@mysql:3306/imgapp
+      - S3_ENDPOINT=http://localstack:4566
+      - S3_BUCKET_NAME=your-bucket-name
+      - PORT=3001
+    depends_on:
+      mysql:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: npm run dev
+    networks:
+      - imgapp-net
+
+networks:
+  imgapp-net:
+    driver: bridge
