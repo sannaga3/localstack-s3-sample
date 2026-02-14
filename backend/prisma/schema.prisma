@@ -1,8 +1,8 @@
 // Prismaスキーマ定義
-// db.instructions.md に基づくデータモデル
-
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // "linux-arm64-openssl-3.0.x" はDocker用、mac側での操作防止
+  binaryTargets = ["linux-musl-arm64-openssl-3.0.x"]
 }
 
 datasource db {
@@ -11,17 +11,18 @@ datasource db {
 }
 
 model Category {
-  id            Int      @id @default(autoincrement())
-  category_name String   @db.VarChar(100) @unique @map("category_name")
-  createdAt     DateTime @default(now()) @db.DateTime(0) @map("created_at")
-  updatedAt     DateTime @default(now()) @db.DateTime(0) @map("updated_at")
-  images        Image[]
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(100) @map("category_name")
+  createdAt DateTime @default(now()) @db.DateTime(0) @map("created_at")
+  updatedAt DateTime @default(now()) @db.DateTime(0) @map("updated_at")
+  images    Image[]
 
   @@map("categories")
 }
 
 model Image {
   id         Int      @id @default(autoincrement())
+  title      String   @default("") @db.VarChar(255)
   filename   String   @db.VarChar(255)
   fileSize   Int      @map("file_size")
   s3Url      String   @map("s3_url") @db.VarChar(500)

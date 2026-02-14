@@ -20,11 +20,12 @@ export const getImages = async (req: Request, res: Response): Promise<void> => {
 
     const imagesResponse = images.map((image) => ({
       id: image.id,
+      title: image.title,
       filename: image.filename,
       file_size: image.fileSize,
       s3_url: image.s3Url,
       category_id: image.categoryId,
-      category_name: image.category.category_name,
+      category_name: image.category.name,
       uploaded_at: formatDateTime(image.uploadedAt),
     }));
 
@@ -59,7 +60,7 @@ export const getImageById = async (
       file_size: image.fileSize,
       s3_url: image.s3Url,
       category_id: image.categoryId,
-      category_name: image.category.category_name,
+      category_name: image.category.name,
       uploaded_at: formatDateTime(image.uploadedAt),
     });
   } catch (error) {
@@ -75,10 +76,15 @@ export const uploadImage = async (
 ): Promise<void> => {
   try {
     const file = req.file;
-    const { category_id } = req.body;
+    const { title, category_id } = req.body;
 
     if (!file) {
       res.status(400).json({ error: '画像ファイルは必須です' });
+      return;
+    }
+
+    if (!title || !title.trim()) {
+      res.status(400).json({ error: 'タイトルは必須です' });
       return;
     }
 
@@ -115,6 +121,7 @@ export const uploadImage = async (
     const now = new Date();
     const image = await prisma.image.create({
       data: {
+        title: title.trim(),
         filename: file.originalname,
         fileSize: file.size,
         s3Url,
@@ -126,6 +133,7 @@ export const uploadImage = async (
 
     res.status(201).json({
       id: image.id,
+      title: image.title,
       filename: image.filename,
       file_size: image.fileSize,
       s3_url: image.s3Url,
@@ -145,7 +153,7 @@ export const updateImage = async (
 ): Promise<void> => {
   try {
     const { id } = req.params;
-    const { filename, category_id } = req.body;
+    const { title, category_id } = req.body;
 
     // 存在チェック
     const existing = await prisma.image.findUnique({
@@ -169,8 +177,8 @@ export const updateImage = async (
       }
     }
 
-    const updateData: { filename?: string; categoryId?: number } = {};
-    if (filename) updateData.filename = filename;
+    const updateData: { title?: string; categoryId?: number } = {};
+    if (title && title.trim()) updateData.title = title.trim();
     if (category_id) updateData.categoryId = Number(category_id);
 
     const image = await prisma.image.update({
@@ -181,11 +189,12 @@ export const updateImage = async (
 
     res.status(200).json({
       id: image.id,
+      title: image.title,
       filename: image.filename,
       file_size: image.fileSize,
       s3_url: image.s3Url,
       category_id: image.categoryId,
-      category_name: image.category.category_name,
+      category_name: image.category.name,
       uploaded_at: formatDateTime(image.uploadedAt),
     });
   } catch (error) {

@@ -3,11 +3,11 @@
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  getImages,
-  getImageById,
-  uploadImage,
-  updateImage,
   deleteImage,
+  getImageById,
+  getImages,
+  updateImage,
+  uploadImage,
 } from '../controllers/imageController';
 
 const router = Router();

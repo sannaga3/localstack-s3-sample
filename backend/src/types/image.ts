@@ -2,6 +2,7 @@
 
 export interface ImageResponse {
   id: number;
+  title: string;
   filename: string;
   file_size: number;
   s3_url: string;
@@ -15,6 +16,6 @@ export interface ImageListResponse {
 }
 
 export interface UpdateImageRequest {
-  filename?: string;
+  title?: string;
   category_id?: number;
 }

@@ -17,7 +17,7 @@ export const getCategories = async (
 
     const categoriesResponse = categories.map((category) => ({
       id: category.id,
-      category_name: category.category_name,
+      category_name: category.name,
       created_at: formatDateTime(category.createdAt),
       updated_at: formatDateTime(category.updatedAt),
     }));
@@ -44,7 +44,7 @@ export const createCategory = async (
 
     // 重複チェック
     const existing = await prisma.category.findUnique({
-      where: { category_name: category_name },
+      where: { name: category_name },
     });
 
     if (existing) {
@@ -53,14 +53,14 @@ export const createCategory = async (
     }
 
     const category = await prisma.category.create({
-      data: { category_name: category_name },
+      data: { name: category_name },
     });
 
     const date = formatDateTime(new Date());
 
     res.status(201).json({
       id: category.id,
-      category_name: category.category_name,
+      category_name: category.name,
       created_at: date,
       updated_at: date,
     });
@@ -96,7 +96,7 @@ export const updateCategory = async (
 
     // 重複チェック
     const duplicate = await prisma.category.findUnique({
-      where: { category_name },
+      where: { name: category_name },
     });
 
     if (duplicate && duplicate.id !== Number(id)) {
@@ -106,12 +106,12 @@ export const updateCategory = async (
 
     const category = await prisma.category.update({
       where: { id: Number(id) },
-      data: { category_name },
+      data: { name: category_name },
     });
 
     res.status(200).json({
       id: category.id,
-      category_name: category.category_name,
+      category_name: category.name,
       updated_at: formatDateTime(category.updatedAt),
     });
   } catch (error) {
