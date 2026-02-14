@@ -49,7 +49,6 @@ import React, { useState, useEffect } from "react";
 import { S3Client } from "@aws-sdk/client-s3";
 import { ImageUploader } from "@/components/ImageUploader";
 import { fetchImages } from "./services/api";
-import "./App.css";
 ```
 
 ## コンポーネント実装

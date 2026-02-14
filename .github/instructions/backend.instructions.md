@@ -227,7 +227,7 @@ describe("S3 Service", () => {
       "id": 1,
       "filename": "sample.jpg",
       "file_size": 102400,
-      "s3_url": "http://localhost:4566/your-bucket-name/sample.jpg",
+      "s3_url": "http://localhost:4566/imgapp-bucket/sample.jpg",
       "category_id": 1,
       "category_name": "風景",
       "uploaded_at": "2026-02-07T12:00:00Z"
@@ -247,7 +247,7 @@ describe("S3 Service", () => {
   "id": 1,
   "filename": "sample.jpg",
   "file_size": 102400,
-  "s3_url": "http://localhost:4566/your-bucket-name/sample.jpg",
+  "s3_url": "http://localhost:4566/imgapp-bucket/sample.jpg",
   "category_id": 1,
   "category_name": "風景",
   "uploaded_at": "2026-02-07T12:00:00Z"
@@ -310,7 +310,7 @@ describe("S3 Service", () => {
   DATABASE_URL="mysql://imguser:imgpass@localhost:3306/imgapp"
   PORT=3001
   S3_ENDPOINT=http://localhost:4566
-  S3_BUCKET_NAME=your-bucket-name
+  S3_BUCKET_NAME=mgapp-bucket
   ```
 
 ## テスト設定

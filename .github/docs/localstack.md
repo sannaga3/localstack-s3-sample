@@ -1,13 +1,17 @@
-## 事前準備 Prismaマイグレーション（通常DB・テストDB両方）
-
-Prisma 7以降のDB作成・マイグレーション手順は「.github/instructions/db.instructions.md」を参照してください。
-（通常用・テスト用DBの作成SQLやマイグレーションコマンド例も記載しています）
-
 # LocalStack 設定手順
 
 このドキュメントでは、LocalStackのS3や各種サービスの設定手順をまとめます。
 
-### 事前準備（必要があれば）
+## 事前準備 Prismaマイグレーション（通常DB・テストDB両方）
+
+DB作成・マイグレーション手順は「.github/instructions/db.instructions.md」を参照してください。
+localstackのコンテナも起動
+
+```sh
+docker compose up -d
+```
+
+### 事前準備（pythonの仮想環境作成、必要があれば）
 
 ```
 python --version
@@ -36,7 +40,7 @@ source .venv/bin/activate
 * .venvは.gitignoreに設定すること
 ```
 
-## 0. awscli・awslocalのインストールとバージョン確認
+## 1. awscli・awslocalのインストール
 
 LocalStack操作にはawscliとawslocalが必要です。未導入の場合は以下の手順でインストールしてください。
 
@@ -44,11 +48,6 @@ LocalStack操作にはawscliとawslocalが必要です。未導入の場合は�
 
 ```sh
 pip install awscli
-```
-
-バージョン確認：
-
-```sh
 aws --version
 ```
 
@@ -56,11 +55,6 @@ aws --version
 
 ```sh
 pip install awscli-local
-```
-
-バージョン確認：
-
-```sh
 awslocal --version
 ```
 
@@ -77,47 +71,91 @@ export PATH="$HOME/.local/bin:$PATH"
 ※export文は必ず「export VAR=値」の形式で記述してください。値を省略するとエラーになります。
 ~/.zshrcを編集後は新しいターミナルを開くか、`source ~/.zshrc`で反映できます。
 
-## 1. S3バケット作成
+## 2. S3バケット作成
 
-LocalStack起動後、以下のコマンドでS3バケットを作成します。
-
-```sh
-awslocal s3 mb s3://your-bucket-name
-```
-
-## 1.5 Prismaマイグレーション（テストDB用）
-
-環境変数を直接指定してマイグレーションを実行します。
-
-例：
+事前準備でLocalStack起動後、仮想環境を適用したターミナルででS3バケットを作成します。
 
 ```sh
-DATABASE_URL="mysql://imguser:imgpass@mysql:3306/imgapp_test" npx prisma migrate dev --name init
+awslocal s3 mb s3://imgapp-bucket
+awslocal s3 ls
+
+# 削除する場合
+awslocal s3 rb s3://imgapp-bucket --force
 ```
 
-（.env.testの内容を環境変数として指定）
+### 3. S3バケットのCORS設定
 
-### S3バケットのCORS設定
-
-ReactアプリからS3へアクセスする場合、CORS設定が必要です。
-
-例：CORS設定ファイル（cors.json）
-
-```json
-[
-  {
-    "AllowedHeaders": ["*"],
-    "AllowedMethods": ["GET", "PUT", "POST", "DELETE"],
-    "AllowedOrigins": ["*"],
-    "ExposeHeaders": []
-  }
-]
-```
-
-設定コマンド：
+ReactアプリからS3へアクセスする場合、S3のバケットポリシーにCORS設定が必要です。
 
 ```sh
-awslocal s3api put-bucket-cors --bucket your-bucket-name --cors-configuration file://cors.json
+awslocal s3api put-bucket-cors \
+  --bucket imgapp-bucket \
+  --cors-configuration '{
+    "CORSRules": [
+      {
+        "AllowedHeaders": ["*"],
+        "AllowedMethods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
+        "AllowedOrigins": ["http://localhost:5173"],
+        "ExposeHeaders": ["ETag"],
+        "MaxAgeSeconds": 3000
+      }
+    ]
+  }'
+```
+
+cors設定確認
+
+```sh
+awslocal s3api get-bucket-cors --bucket imgapp-bucket
+```
+
+aws Refererの設定 <!-- StringNotLike以外をURL直打ちでの表示を遮断-->
+
+```sh
+awslocal s3api put-bucket-policy \
+  --bucket imgapp-bucket \
+  --policy '{
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "DenyWithoutReferer",
+        "Effect": "Deny",
+        "Principal": "*",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::imgapp-bucket/*",
+        "Condition": {
+          "StringNotLike": {
+            "aws:Referer": ["http://localhost:5173/*"]
+          }
+        }
+      }
+    ]
+  }'
+```
+
+バケットポリシー確認
+
+```sh
+awslocal s3api get-bucket-policy --bucket imgapp-bucket
+```
+
+公開ブロック設定
+
+```sh
+awslocal s3api put-public-access-block \
+  --bucket imgapp-bucket \
+  --public-access-block-configuration '{
+    "BlockPublicAcls": true,
+    "IgnorePublicAcls": true,
+    "BlockPublicPolicy": true,
+    "RestrictPublicBuckets": true
+  }'
+```
+
+公開ブロック確認
+
+```sh
+awslocal s3api get-public-access-block --bucket imgapp-bucket
 ```
 
 ## 2. 初期データ投入
@@ -125,7 +163,13 @@ awslocal s3api put-bucket-cors --bucket your-bucket-name --cors-configuration fi
 必要に応じて、S3バケットに初期ファイルをアップロードします。
 
 ```sh
-awslocal s3 cp ./sample.jpg s3://your-bucket-name/sample.jpg
+awslocal s3 cp ./sample.jpg s3://imgapp-bucket/sample.jpg
+```
+
+画像をアップロード後の確認
+
+```sh
+awslocal s3 ls s3://imgapp-bucket --recursive
 ```
 
 ## 3. エンドポイント設定例
@@ -135,5 +179,5 @@ AWS SDKやCLIでLocalStackのS3を利用する場合、エンドポイントURL�
 例：
 
 ```sh
-aws --endpoint-url=http://localhost:4566 s3 ls
+awslocal --endpoint-url=http://localhost:4566 s3 ls
 ```

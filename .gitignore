@@ -1,3 +1,3 @@
 mysql-data/
-localstack-data/
+localstack/localstack-data/
 .DS_Store

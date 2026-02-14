@@ -245,7 +245,7 @@ export const handlers = [
           id: 1,
           filename: "sample.jpg",
           file_size: 102400,
-          s3_url: "http://localhost:4566/bucket/sample.jpg",
+          s3_url: "http://localhost:4566/imgapp-bucket/sample.jpg",
           category_id: 1,
           category_name: "風景",
         },
