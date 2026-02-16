@@ -1,314 +1,207 @@
-# 実装方法に関する指示書
+# フロントエンド実装ガイド
 
-# ディレクトリ構成
+## 技術スタック
 
-- `/frontend` : React（Vite+TypeScript+tailwindcss）アプリ
-- `/backend` : Node.js（Express+Prisma）APIサーバー
-
-同一リポジトリ内でフロントエンド・バックエンドを分離して管理します。
-
-## React + TypeScript 実装方針
-
-- Vite + TypeScript (react-ts) テンプレートを使用する
-- 関数コンポーネントとHooksを優先的に使用する
-- クラスコンポーネントは使用しない
-
-## S3連携実装
-
-```typescript
-const s3Client = new S3Client({
-  endpoint: "http://localhost:4566",
-  region: "us-east-1",
-  credentials: {
-    accessKeyId: "test",
-    secretAccessKey: "test",
-  },
-});
-```
-
-## CORS対応（フロントエンド側）
-
-- LocalStack側でS3バケットのCORS設定を必ず行う（localstack.md参照）
-- バックエンドAPI側でCORSミドルウェアを設定する（backend.instructions.md参照）
-- React側ではaxiosを使用してバックエンドAPIにリクエストを送る
-- axiosのインストール：
-  ```sh
-  cd frontend
-  npm install axios
-  ```
-- axios設定例：
-
-  ```typescript
-  import axios from "axios";
-
-  const apiClient = axios.create({
-    baseURL: "http://localhost:3001/api",
-    withCredentials: true,
-  });
-
-  export default apiClient;
-  ```
-
-## 画像アップロード処理
-
-- `PutObjectCommand` を使用してS3にアップロードする
-- アップロード後、S3のURLと画像情報（ファイル名・サイズ・カテゴリIDなど）をDB（MySQL）に保存する
-- エラーハンドリングを必ず実装する
-
-## MySQL連携実装
-
-- バックエンドAPIを経由してMySQLにアクセスする
-- **Prisma ORMを使用してデータベース操作を行う**
-- 画像データはbase64形式でテキストカラム（TEXT型またはLONGTEXT型）に保存する
-- 接続情報：
-  - ホスト: localhost
-  - ポート: 3306
-  - データベース: imgapp
-  - ユーザー: imguser
-  - パスワード: imgpass
-
-## Prisma設定
-
-- Prismaのインストール：
-  ```sh
-  npm install prisma @prisma/client
-  npx prisma init
-  ```
-- `schema.prisma`でデータモデルを定義する
-- マイグレーション実行：
-  ```sh
-  npx prisma migrate dev --name init
-  ```
-- Prisma Clientの生成：
-  ```sh
-  npx prisma generate
-  ```
+- React 19 + TypeScript (Vite)
+- TailwindCSS
+- React Hook Form + Zod (バリデーション)
+- Axios (API通信)
+- Vitest + React Testing Library (テスト)
 
 ## ディレクトリ構成
 
 ```
-  project-root/
-  ├── frontend/
-  │   ├── public/                  # 静的ファイル（favicon等）
-  │   ├── src/
-  │   │   ├── api/                 # APIクライアント・API通信ロジック
-  │   │   ├── assets/              # 画像・フォント等のアセット(不要であれば作成しない)
-  │   │   ├── components/          # 再利用可能なReactコンポーネント
-  │   │   ├── constants/           # 定数定義(不要であれば作成しない)
-  │   │   ├── features/            # ドメインごとの機能・状態管理
-  │   │   ├── hooks/               # カスタムフック(不要であれば作成しない)
-  │   │   ├── pages/               # 画面単位のコンポーネント
-  │   │   ├── routes/              # ルーティング設定
-  │   │   ├── services/            # API通信やS3操作のロジック
-  │   │   ├── types/               # TypeScript型定義
-  │   │   ├── utils/               # 汎用ユーティリティ関数
-  │   │   ├── App.tsx              # ルートコンポーネント
-  │   │   └── main.tsx             # エントリーポイント
-  │   ├── index.html               # HTMLテンプレート
-  │   ├── tailwind.config.js       # tailwindcss設定
-  │   ├── postcss.config.js        # postcss設定
-  │   ├── tsconfig.json            # TypeScript設定
-  │   └── vite.config.ts           # Vite設定
-  ├── backend/
-```
-
-ディレクトリ詳細
-
-```
 frontend/
-└── src/
-    ├── api/
-    │   ├── apiClient.ts             # APIクライアント設定
-    │   ├── imageApi.ts              # 画像API通信
-    │   └── categoryApi.ts           # カテゴリAPI通信
-    ├── assets/
-    ├── components/
-    │   ├── Image/
-    │   │   ├── ImageUpload.tsx      # 画像アップロード
-    │   │   ├── ImageList.tsx        # 画像一覧表示
-    │   │   └── ImageDetail.tsx      # 画像詳細表示
-    │   ├── Category/
-    │   │   ├── CategorySelect.tsx   # カテゴリ選択
-    │   │   ├── CategoryList.tsx     # カテゴリ一覧表示
-    │   │   └── CategoryForm.tsx     # カテゴリ追加・編集フォーム
-    │   ├── layout/
-    │   │   ├── Layout.tsx           # 共通レイアウト
-    │   │   ├── Header.tsx           # ヘッダー
-    │   │   └── Footer.tsx           # フッター
-    │   └── common/
-    │       ├── Button.tsx           # ボタン
-    │       └── Modal.tsx            # モーダル
-    ├── constants/
-    ├── features/
-    ├── hooks/
-    ├── pages/
-    │   ├── Home.tsx                 # ホームページ(画像一覧)
-    │   └── CategoryPage.tsx         # カテゴリ別ページ
-    ├── routes/
-    ├── services/
-    ├── types/
-    └─── utils/
+├── src/
+│   ├── api/
+│   │   ├── apiClient.ts         # axios共通設定
+│   │   ├── imageApi.ts          # 画像API通信
+│   │   └── categoryApi.ts       # カテゴリAPI通信
+│   ├── components/
+│   │   ├── Image/
+│   │   │   ├── ImageList.tsx             # 画像一覧表示
+│   │   │   ├── ImageUpload.tsx           # 画像アップロード
+│   │   │   ├── ImageDetail.tsx           # 画像詳細モーダル
+│   │   │   ├── upload/
+│   │   │   │   ├── DropZone.tsx          # ドラッグ&ドロップエリア
+│   │   │   │   ├── ImageUpload.tsx       # アップロードUI本体
+│   │   │   │   └── UploadForm.tsx        # アップロードフォーム
+│   │   │   ├── detail/
+│   │   │   │   ├── DeleteConfirmDialog.tsx   # 削除確認ダイアログ
+│   │   │   │   ├── ImageDetail.tsx           # 詳細モーダル本体（親）
+│   │   │   │   ├── ImageDetailEditForm.tsx   # 編集フォーム
+│   │   │   │   └── ImageDetailInfo.tsx       # 情報表示
+│   │   │   └── editor/
+│   │   │       ├── CropOverlay.tsx           # クロップ範囲オーバーレイ
+│   │   │       ├── EditorCanvasArea.tsx      # キャンバス描画領域
+│   │   │       ├── EditorCropToolbar.tsx     # クロップツールバー
+│   │   │       ├── EditorHistoryControls.tsx # アンドゥ・リドゥ
+│   │   │       ├── EditorTextToolbar.tsx     # テキストツールバー
+│   │   │       ├── EditorToolbar.tsx         # 編集ツールバー統合
+│   │   │       └── ImageEditor.tsx           # 画像編集メインコンポーネント
+│   │   ├── Category/
+│   │   │   ├── CategoryForm.tsx              # カテゴリ追加フォーム
+│   │   │   └── CategoryList.tsx              # カテゴリ一覧（編集・削除）
+│   │   ├── common/
+│   │   │   ├── Button.tsx
+│   │   │   └── Modal.tsx
+│   │   └── layout/
+│   │       ├── Footer.tsx
+│   │       ├── Header.tsx
+│   │       └── Layout.tsx
+│   ├── pages/
+│   │   ├── Home.tsx                          # ホーム（画像一覧）
+│   │   └── CategoryPage.tsx                  # カテゴリ管理ページ
+│   ├── types/
+│   │   ├── index.ts                          # 型定義
+│   │   └── editorTypes.ts                    # 画像編集用型
+│   ├── hooks/
+│   │   ├── imageEditor/
+│   │   │   ├── index.ts                # imageEditor用フック集約
+│   │   │   ├── useCropTool.ts          # クロップツール用フック
+│   │   │   ├── useEditorCanvas.ts      # キャンバス操作用フック
+│   │   │   ├── useEditorHistory.ts     # 履歴管理フック
+│   │   │   └── useTextTool.ts          # テキストツール用フック
+│   ├── tests/
+│   │   ├── setup.ts                          # テストセットアップ
+│   │   ├── mocks/
+│   │   │   ├── handlers.ts                   # MSWモックハンドラー
+│   │   │   └── server.ts                     # MSWサーバー
+│   │   └── pages/
+│   │       ├── Home.test.tsx                 # ホームページテスト
+│   │       └── CategoryPage.test.tsx         # カテゴリページテスト
+│   ├── App.tsx
+│   └── main.tsx
+├── package.json
+├── vite.config.ts
+├── vitest.config.ts
+└── tsconfig.json
 ```
 
-## CSSセットアップ
+## 型定義
 
-- tailwindcssを使用する（frontend配下でセットアップ）
-- インストール例：
-  ```sh
-  cd frontend
-  npm install -D tailwindcss postcss autoprefixer
-  npx tailwindcss init -p
-  ```
-- tailwind.config.jsとpostcss.config.jsを設定
+```typescript
+// src/types/index.ts
+export interface Image {
+  id: number;
+  title: string;
+  filename: string;
+  s3_url: string;
+  category_id: number;
+  category_name: string;
+  created_at: string;
+  updated_at: string;
+}
 
-## 状態管理
+export interface Category {
+  id: number;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+```
 
-- 小規模アプリのため、useState/useContextを使用する
+## API通信
 
-## エラーハンドリング
+### apiClient（共通設定）
 
-- try-catchブロックで例外を捕捉する
-- ユーザーにわかりやすいエラーメッセージを表示する
-- コンソールにエラーログを出力する
+```typescript
+// src/api/apiClient.ts
+import axios from "axios";
 
-## テスト設定
+const apiClient = axios.create({
+  baseURL: "http://localhost:3001/api",
+  headers: { "Content-Type": "application/json" },
+});
 
-### テストツール構成
+export default apiClient;
+```
 
-- **Vitest**: 高速なユニット・統合テストフレームワーク
-- **React Testing Library**: Reactコンポーネントテスト
-- **MSW (Mock Service Worker)**: APIモック
+### API関数例
 
-### セットアップ
+```typescript
+// src/api/imageApi.ts
+export const getImages = async (categoryId?: number): Promise<Image[]> => {
+  const params = categoryId ? { category_id: categoryId } : {};
+  const response = await apiClient.get<ImageListResponse>("/images", {
+    params,
+  });
+  return response.data.images;
+};
+```
+
+## フォームバリデーション（Zod）
+
+```typescript
+const schema = z.object({
+  title: z.string().min(1, "タイトルは必須です"),
+  file: z.instanceof(File, { message: "ファイルを選択してください" }),
+  categoryId: z.number().min(1, "カテゴリを選択してください"),
+});
+```
+
+## テスト
+
+- Vitest + React Testing Library + MSW を使用
+- テストファイルは `src/tests/` 配下に配置
+- MSWでAPIモックを定義し、実際のAPI通信をシミュレート
+
+```typescript
+// テスト例
+describe('Home', () => {
+  it('画像アップロードボタンを表示する', async () => {
+    render(<Home />);
+    expect(await screen.findByText('📤 画像をアップロード')).toBeInTheDocument();
+  });
+});
+```
+
+## 画像編集機能
+
+### 画像編集コンポーネント（ImageEditor）
+
+画像編集には HTML5 Canvas を使用し、以下の機能を提供します：
+
+#### 1. 切り抜き（クロップ）
+
+- マウスドラッグで矩形範囲を選択
+- 「切り抜き」ボタンで選択範囲を切り出し
+- 切り抜き後は元画像を置き換え
+
+```typescript
+const handleCrop = () => {
+  if (!cropArea) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = cropArea.width;
+  canvas.height = cropArea.height;
+  const ctx = canvas.getContext("2d");
+  ctx?.drawImage(
+    imageRef.current!,
+    cropArea.x,
+    cropArea.y,
+    cropArea.width,
+    cropArea.height,
+    0,
+    0,
+    cropArea.width,
+    cropArea.height,
+  );
+  canvas.toBlob((blob) => {
+    if (blob) onEditedImage(blob);
+  }, "image/jpeg");
+};
+```
+
+#### 2. テキスト追加
+
+- テキスト内容、フォントサイズ、色を指定
+- 「配置」ボタンをクリック後、キャンバス上をクリックして配置
+- 配置後、「配置」ボタンは非活性化
+
+## 開発サーバー
 
 ```sh
 cd frontend
-npm install -D vitest @vitest/ui @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom msw
-```
-
-### Vitest設定 (vite.config.ts)
-
-```typescript
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-
-export default defineConfig({
-  plugins: [react()],
-  test: {
-    globals: true,
-    environment: "jsdom",
-    setupFiles: "./src/tests/setup.ts",
-    css: true,
-  },
-});
-```
-
-### テストセットアップファイル (src/tests/setup.ts)
-
-```typescript
-import "@testing-library/jest-dom";
-import { afterAll, afterEach, beforeAll } from "vitest";
-import { server } from "./mocks/server";
-
-// MSWサーバーの起動・停止
-beforeAll(() => server.listen());
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
-```
-
-### MSW設定 (src/tests/mocks/server.ts)
-
-```typescript
-import { setupServer } from "msw/node";
-import { handlers } from "./handlers";
-
-export const server = setupServer(...handlers);
-```
-
-### MSWハンドラー例 (src/tests/mocks/handlers.ts)
-
-```typescript
-import { http, HttpResponse } from "msw";
-
-export const handlers = [
-  http.get("http://localhost:3001/api/categories", () => {
-    return HttpResponse.json({
-      categories: [
-        { id: 1, category_name: "風景", created_at: "2026-02-07T12:00:00Z" },
-      ],
-    });
-  }),
-  http.get("http://localhost:3001/api/images", () => {
-    return HttpResponse.json({
-      images: [
-        {
-          id: 1,
-          filename: "sample.jpg",
-          file_size: 102400,
-          s3_url: "http://localhost:4566/imgapp-bucket/sample.jpg",
-          category_id: 1,
-          category_name: "風景",
-        },
-      ],
-    });
-  }),
-];
-```
-
-### コンポーネントテスト例
-
-```typescript
-import { render, screen, waitFor } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
-import userEvent from '@testing-library/user-event';
-import ImageList from '../components/Image/ImageList';
-
-describe('ImageList', () => {
-  it('画像一覧を表示する', async () => {
-    render(<ImageList />);
-
-    await waitFor(() => {
-      expect(screen.getByText('sample.jpg')).toBeInTheDocument();
-    });
-  });
-
-  it('画像をクリックすると詳細が表示される', async () => {
-    const user = userEvent.setup();
-    render(<ImageList />);
-
-    const image = await screen.findByText('sample.jpg');
-    await user.click(image);
-
-    expect(screen.getByText('画像詳細')).toBeInTheDocument();
-  });
-});
-```
-
-### テスト実行コマンド
-
-```sh
-# テスト実行
-npm run test
-
-# ウォッチモード
-npm run test:watch
-
-# カバレッジ表示
-npm run test:coverage
-
-# UI表示
-npm run test:ui
-```
-
-### package.json スクリプト追加
-
-```json
-{
-  "scripts": {
-    "test": "vitest",
-    "test:watch": "vitest --watch",
-    "test:coverage": "vitest --coverage",
-    "test:ui": "vitest --ui"
-  }
-}
+npm run dev
+# http://localhost:5173 で起動
 ```

@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { useMemo, useState } from "react";
 import type { Category, Image } from "../../types";
-import { ImageDetail } from "./ImageDetail";
+import { ImageDetail } from "./detail/ImageDetail";
 
 interface ImageListProps {
   images: Image[];

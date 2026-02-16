@@ -1,14 +1,15 @@
 // 画像アップロードコンポーネント（ドラッグ&ドロップ対応）
+import { ALLOWED_TYPES, MAX_FILE_SIZE } from "@/constants";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ReactElement } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { uploadImage } from "../../api/imageApi";
 import type { Category } from "../../types";
 import { Button } from "../common/Button";
+import { ImageEditor } from "./editor/ImageEditor";
 
-// バリデーションスキーマ
 const uploadSchema = z.object({
   title: z.string().min(1, "タイトルを入力してください"),
   category_id: z.number().min(1, "カテゴリを選択してください"),
@@ -21,11 +22,6 @@ interface ImageUploadProps {
   onUploadComplete: () => void;
 }
 
-// 許可するファイル形式
-const ALLOWED_TYPES = ["image/jpeg", "image/png"];
-// 最大ファイルサイズ（5MB）
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-
 export const ImageUpload = ({
   categories,
   onUploadComplete,
@@ -36,6 +32,7 @@ export const ImageUpload = ({
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const editedBlobRef = useRef<Blob | null>(null);
 
   const {
     register,
@@ -111,7 +108,6 @@ export const ImageUpload = ({
     [handleFileSelect],
   );
 
-  // アップロード送信処理
   const onSubmit = async (data: UploadFormData) => {
     if (!selectedFile) {
       setError("画像ファイルを選択してください");
@@ -123,8 +119,15 @@ export const ImageUpload = ({
     setProgress(0);
 
     try {
+      // 編集済み画像がある場合はそちらを使用
+      const fileToUpload = editedBlobRef.current
+        ? new File([editedBlobRef.current], selectedFile.name, {
+            type: selectedFile.type,
+          })
+        : selectedFile;
+
       await uploadImage(
-        selectedFile,
+        fileToUpload,
         data.title,
         data.category_id,
         setProgress,
@@ -133,6 +136,7 @@ export const ImageUpload = ({
       setSelectedFile(null);
       setPreview(null);
       setProgress(0);
+      editedBlobRef.current = null;
       reset();
       onUploadComplete();
     } catch (err) {
@@ -169,10 +173,11 @@ export const ImageUpload = ({
           />
           {preview ? (
             <div className="space-y-2">
-              <img
-                src={preview}
-                alt="プレビュー"
-                className="max-h-48 mx-auto rounded"
+              <ImageEditor
+                imageSrc={preview}
+                onEditedImage={(blob: Blob) => {
+                  editedBlobRef.current = blob;
+                }}
               />
               <p className="text-sm text-gray-600">
                 {selectedFile?.name}(

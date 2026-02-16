@@ -1,89 +1,97 @@
-## データベース作成・マイグレーション手順
+# データベース設計ガイド
 
-imgappデータベースはdockerコンテナ起動時に自動作成されます。
-テスト用DBは手動で作成する必要があります。
+## 技術スタック
 
-### 権限付与とテスト用DB作成
+- MySQL 8.x
+- Prisma ORM
 
-MySQLにrootユーザーで接続し、下記コマンドでDBとユーザー権限を作成します。
-
-```sql
--- 各文を1つずつrootユーザーで実行
-CREATE USER IF NOT EXISTS 'imguser'@'%' IDENTIFIED BY 'imgpass';
--- imguser にすべてのデータベースに対する全権限を与える
--- (Prismaのシャドウ・データベースは名前が自動作成されるため)
-GRANT ALL PRIVILEGES ON *.* TO 'imguser'@'%';
-CREATE DATABASE IF NOT EXISTS imgapp_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-FLUSH PRIVILEGES;
-```
-
-#### テスト用DBマイグレーション実行
-
-（NODE_ENV=testで環境変数を切り替え）
-
-```sh
-DATABASE_URL='mysql://imguser:imgpass@localhost:3306/imgapp_test' npx prisma migrate dev
-```
-
-#### DBマイグレーション実行
-
-```sh
-npx prisma migrate dev
-```
-
-詳細・注意点はlocalstack.mdも参照してください。
-
-DBスキーマ変更後は、毎回上記コマンドでマイグレーション実行を行ってください。
-
-## データベース設計
-
-### Prismaスキーマ定義
-
-**Prisma ORMを使用してデータベース操作を行います。**
+## Prismaスキーマ
 
 ```prisma
+// prisma/schema.prisma
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
 model Category {
-  id            Int      @id @default(autoincrement())
-  category_name String   @db.VarChar(100) @unique @map("category_name")
-  createdAt     DateTime @default(now()) @db.DateTime(0) @map("created_at")
-  updatedAt     DateTime @updatedAt @db.DateTime(0) @map("updated_at")
-  images        Image[]
+  id         Int      @id @default(autoincrement())
+  name       String   @map("category_name") @db.VarChar(255)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  images     Image[]
 
   @@map("categories")
 }
 
 model Image {
-  id         Int      @id @default(autoincrement())
-  filename   String   @db.VarChar(255)
-  fileSize   Int      @map("file_size")
-  s3Url      String   @map("s3_url") @db.VarChar(500)
-  categoryId Int      @map("category_id")
-  createdAt  DateTime @default(now()) @db.DateTime(0) @map("created_at")
-  updatedAt  DateTime @updatedAt @db.DateTime(0) @map("updated_at")
-  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  filename    String   @db.VarChar(255)
+  s3_url      String   @db.VarChar(500)
+  category_id Int
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  category    Category @relation(fields: [category_id], references: [id], onDelete: Cascade)
 
+  @@index([category_id])
   @@map("images")
 }
 ```
 
+## テーブル構成
+
 ### categoriesテーブル
 
-| カラム名      | 型                 | 説明                 |
-| ------------- | ------------------ | -------------------- |
-| id            | INT AUTO_INCREMENT | 主キー               |
-| category_name | VARCHAR(100)       | カテゴリ名（UNIQUE） |
-| created_at    | TIMESTAMP          | レコード作成日時     |
-| updated_at    | TIMESTAMP          | レコード更新日時     |
+| カラム名      | 型           | 制約               | 説明       |
+| ------------- | ------------ | ------------------ | ---------- |
+| id            | INT          | PK, AUTO_INCREMENT | カテゴリID |
+| category_name | VARCHAR(255) | NOT NULL           | カテゴリ名 |
+| created_at    | DATETIME     | DEFAULT NOW()      | 作成日時   |
+| updated_at    | DATETIME     | ON UPDATE          | 更新日時   |
 
 ### imagesテーブル
 
-| カラム名    | 型                 | 説明                     |
-| ----------- | ------------------ | ------------------------ |
-| id          | INT AUTO_INCREMENT | 主キー                   |
-| filename    | VARCHAR(255)       | ファイル名               |
-| file_size   | INT                | ファイルサイズ（バイト） |
-| s3_url      | VARCHAR(500)       | S3上のURL                |
-| category_id | INT                | カテゴリID（外部キー）   |
-| uploaded_at | DATETIME           | アップロード日時         |
-| created_at  | TIMESTAMP          | レコード作成日時         |
-| updated_at  | TIMESTAMP          | レコード更新日時         |
+| カラム名    | 型           | 制約               | 説明                   |
+| ----------- | ------------ | ------------------ | ---------------------- |
+| id          | INT          | PK, AUTO_INCREMENT | 画像ID                 |
+| title       | VARCHAR(255) | NOT NULL           | 画像タイトル           |
+| filename    | VARCHAR(255) | NOT NULL           | ファイル名（変更不可） |
+| s3_url      | VARCHAR(500) | NOT NULL           | S3上のURL              |
+| category_id | INT          | FK → categories.id | カテゴリID             |
+| created_at  | DATETIME     | DEFAULT NOW()      | 作成日時               |
+| updated_at  | DATETIME     | ON UPDATE          | 更新日時               |
+
+## リレーション
+
+- categories 1:N images（1つのカテゴリに複数の画像）
+- カテゴリ削除時は関連画像もカスケード削除
+
+## マイグレーション手順
+
+```sh
+# マイグレーション作成・実行
+npx prisma migrate dev --name <migration_name>
+
+# Prisma Client再生成
+npx prisma generate
+
+# Dockerコンテナ内で実行する場合
+docker exec -it backend-imgapp npx prisma migrate dev --name <migration_name>
+docker exec -it backend-imgapp npx prisma generate
+```
+
+## 接続情報
+
+```env
+# 開発環境（Docker Compose）
+DATABASE_URL=mysql://imguser:imgpass@mysql:3306/imgapp
+
+# ローカル直接接続
+DATABASE_URL=mysql://imguser:imgpass@localhost:3306/imgapp
+```

@@ -110,19 +110,26 @@ export const uploadImage = async (
       return;
     }
 
+    // 同名ファイルが既に存在する場合は (2), (3), ... を付与
+    const base = file.originalname.replace(/(\.[^.]*)$/, '');
+    const ext = file.originalname.replace(/^.*(\.[^.]*)$/, '$1');
+    let filename = file.originalname;
+    let count = 1;
+    // DB上で同名ファイル数をカウント
+    while (await prisma.image.findFirst({ where: { filename } })) {
+      count++;
+      filename = `${base}(${count})${ext}`;
+    }
+
     // S3にアップロードする
-    const s3Url = await uploadToS3(
-      file.originalname,
-      file.buffer,
-      file.mimetype,
-    );
+    const s3Url = await uploadToS3(filename, file.buffer, file.mimetype);
 
     // DBに画像情報を保存する
     const now = new Date();
     const image = await prisma.image.create({
       data: {
         title: title.trim(),
-        filename: file.originalname,
+        filename,
         fileSize: file.size,
         s3Url,
         categoryId: Number(category_id),
@@ -146,7 +153,7 @@ export const uploadImage = async (
   }
 };
 
-// 画像情報を更新する（ファイル名・カテゴリ）
+// 画像情報を更新する（タイトル・カテゴリ・画像ファイル）
 export const updateImage = async (
   req: Request,
   res: Response,
@@ -154,6 +161,7 @@ export const updateImage = async (
   try {
     const { id } = req.params;
     const { title, category_id } = req.body;
+    const file = req.file;
 
     // 存在チェック
     const existing = await prisma.image.findUnique({
@@ -177,9 +185,27 @@ export const updateImage = async (
       }
     }
 
-    const updateData: { title?: string; categoryId?: number } = {};
+    const updateData: {
+      title?: string;
+      categoryId?: number;
+      filename?: string;
+      fileSize?: number;
+      s3Url?: string;
+    } = {};
     if (title && title.trim()) updateData.title = title.trim();
     if (category_id) updateData.categoryId = Number(category_id);
+
+    // 画像ファイルが送信された場合、S3を上書きする（ファイル名は変更しない）
+    if (file) {
+      // S3上で同名ファイルを上書き
+      const s3Url = await uploadToS3(
+        existing.filename,
+        file.buffer,
+        file.mimetype,
+      );
+      updateData.fileSize = file.size;
+      updateData.s3Url = s3Url;
+    }
 
     const image = await prisma.image.update({
       where: { id: Number(id) },

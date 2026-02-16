@@ -38,8 +38,8 @@ router.get('/:id', getImageById);
 // 画像アップロード
 router.post('/', upload.single('image'), uploadImage);
 
-// 画像情報更新（ファイル名・カテゴリ）
-router.put('/:id', updateImage);
+// 画像情報更新（タイトル・カテゴリ・画像ファイル）
+router.put('/:id', upload.single('image'), updateImage);
 
 // 画像削除
 router.delete('/:id', deleteImage);

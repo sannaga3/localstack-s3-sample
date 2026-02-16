@@ -13,7 +13,7 @@ describe('Category API', () => {
   describe('GET /api/categories', () => {
     it('カテゴリ一覧を取得できる', async () => {
       await prisma.category.create({
-        data: { category_name: '風景' },
+        data: { name: '風景' },
       });
 
       const response = await request(app).get('/api/categories').expect(200);
@@ -42,7 +42,7 @@ describe('Category API', () => {
 
     it('重複したカテゴリ名でエラーになる', async () => {
       await prisma.category.create({
-        data: { category_name: '風景' },
+        data: { name: '風景' },
       });
 
       await request(app)
@@ -62,7 +62,7 @@ describe('Category API', () => {
   describe('PUT /api/categories/:id', () => {
     it('カテゴリを更新できる', async () => {
       const category = await prisma.category.create({
-        data: { category_name: '風景' },
+        data: { name: '風景' },
       });
 
       const response = await request(app)
@@ -84,7 +84,7 @@ describe('Category API', () => {
   describe('DELETE /api/categories/:id', () => {
     it('カテゴリを削除できる', async () => {
       const category = await prisma.category.create({
-        data: { category_name: '風景' },
+        data: { name: '風景' },
       });
 
       await request(app).delete(`/api/categories/${category.id}`).expect(200);
@@ -101,7 +101,7 @@ describe('Category API', () => {
 
     it('カテゴリ削除時に関連画像も削除される', async () => {
       const category = await prisma.category.create({
-        data: { category_name: '風景' },
+        data: { name: '風景' },
       });
 
       await prisma.image.create({

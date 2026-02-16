@@ -1,7 +1,17 @@
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/index';
+
+// S3サービスをモック
+vi.mock('../src/services/s3Service', () => ({
+  uploadToS3: vi.fn(async (filename: string) => {
+    return `http://localhost:4566/test-bucket/${filename}`;
+  }),
+  deleteFromS3: vi.fn(async () => {
+    return;
+  }),
+}));
 
 const prisma = new PrismaClient();
 
@@ -13,7 +23,7 @@ describe('Image API', () => {
     await prisma.category.deleteMany();
 
     const category = await prisma.category.create({
-      data: { category_name: '風景' },
+      data: { name: '風景' },
     });
     categoryId = category.id;
   });
@@ -44,7 +54,7 @@ describe('Image API', () => {
 
       // 2. 「動物」カテゴリを作成
       const category2 = await prisma.category.create({
-        data: { category_name: '動物' },
+        data: { name: '動物' },
       });
 
       let date = new Date();
@@ -118,6 +128,7 @@ describe('Image API', () => {
         .post('/api/images')
         .attach('image', Buffer.from('fake image'), 'test.jpg')
         .field('category_id', categoryId.toString())
+        .field('title', 'テスト画像')
         .expect(201);
 
       expect(response.body.filename).toBe('test.jpg');
@@ -152,18 +163,18 @@ describe('Image API', () => {
       });
 
       const category2 = await prisma.category.create({
-        data: { category_name: '動物' },
+        data: { name: '動物' },
       });
 
       const response = await request(app)
         .put(`/api/images/${image.id}`)
         .send({
-          filename: 'updated.jpg',
+          title: '更新済み画像',
           category_id: category2.id,
         })
         .expect(200);
 
-      expect(response.body.filename).toBe('updated.jpg');
+      expect(response.body.title).toBe('更新済み画像');
       expect(response.body.category_id).toBe(category2.id);
     });
 

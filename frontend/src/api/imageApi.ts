@@ -41,12 +41,30 @@ export const uploadImage = async (
   return response.data;
 };
 
-// 画像情報更新
+// 画像情報更新（メタデータのみ）
 export const updateImage = async (
   id: number,
   data: { title?: string; category_id?: number },
 ): Promise<Image> => {
   const response = await apiClient.put<Image>(`/images/${id}`, data);
+  return response.data;
+};
+
+// 画像情報更新（画像ファイル付き）
+export const updateImageWithFile = async (
+  id: number,
+  file: File,
+  title: string,
+  categoryId: number,
+): Promise<Image> => {
+  const formData = new FormData();
+  formData.append("image", file);
+  formData.append("title", title);
+  formData.append("category_id", String(categoryId));
+
+  const response = await apiClient.put<Image>(`/images/${id}`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
   return response.data;
 };
 

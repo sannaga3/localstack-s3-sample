@@ -6,7 +6,7 @@ import { getImages } from "../api/imageApi";
 import { Button } from "../components/common/Button";
 import { Modal } from "../components/common/Modal";
 import { ImageList } from "../components/Image/ImageList";
-import { ImageUpload } from "../components/Image/ImageUpload";
+import { ImageUpload } from "../components/Image/upload/ImageUpload";
 import type { Category, Image } from "../types";
 
 export const Home = (): ReactElement => {

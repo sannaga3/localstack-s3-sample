@@ -2,9 +2,11 @@
 import type { ButtonHTMLAttributes, ReactElement } from "react";
 
 type ButtonVariant = "primary" | "danger" | "secondary";
+type ButtonSize = "sm" | "md";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
   isLoading?: boolean;
 }
 
@@ -15,8 +17,15 @@ const variantStyles: Record<ButtonVariant, string> = {
   secondary: "bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:bg-gray-100",
 };
 
+// サイズ別スタイルの定義
+const sizeStyles: Record<ButtonSize, string> = {
+  sm: "px-3 py-1 text-xs rounded",
+  md: "px-4 py-2 text-sm rounded-md",
+};
+
 export const Button = ({
   variant = "primary",
+  size = "md",
   isLoading = false,
   children,
   className = "",
@@ -25,8 +34,8 @@ export const Button = ({
 }: ButtonProps): ReactElement => {
   return (
     <button
-      className={`px-4 py-2 rounded-md text-sm font-medium
-        transition-colors cursor-pointer
+      className={`font-medium transition-colors cursor-pointer
+        ${sizeStyles[size]}
         ${variantStyles[variant]}
         ${className}`}
       disabled={disabled || isLoading}

@@ -11,6 +11,15 @@ localstackのコンテナも起動
 docker compose up -d
 ```
 
+### テスト用データベースのマイグレーション
+
+テストを実行する前に、テスト用データベースにもマイグレーションを適用する必要があります
+
+```sh
+cd backend
+npx dotenv -e .env.test -- npx prisma migrate deploy
+```
+
 ### 事前準備（pythonの仮想環境作成、必要があれば）
 
 ```
@@ -65,11 +74,8 @@ awsやawslocalがコマンドとして認識されない場合、~/.local/binな
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
+source ~/.zshrc
 ```
-
-このexport文を~/.zshrcや~/.bashrcに追記すると永続化できます。
-※export文は必ず「export VAR=値」の形式で記述してください。値を省略するとエラーになります。
-~/.zshrcを編集後は新しいターミナルを開くか、`source ~/.zshrc`で反映できます。
 
 ## 2. S3バケット作成
 
@@ -109,56 +115,7 @@ cors設定確認
 awslocal s3api get-bucket-cors --bucket imgapp-bucket
 ```
 
-aws Refererの設定 <!-- StringNotLike以外をURL直打ちでの表示を遮断-->
-
-```sh
-awslocal s3api put-bucket-policy \
-  --bucket imgapp-bucket \
-  --policy '{
-    "Version": "2012-10-17",
-    "Statement": [
-      {
-        "Sid": "DenyWithoutReferer",
-        "Effect": "Deny",
-        "Principal": "*",
-        "Action": "s3:GetObject",
-        "Resource": "arn:aws:s3:::imgapp-bucket/*",
-        "Condition": {
-          "StringNotLike": {
-            "aws:Referer": ["http://localhost:5173/*"]
-          }
-        }
-      }
-    ]
-  }'
-```
-
-バケットポリシー確認
-
-```sh
-awslocal s3api get-bucket-policy --bucket imgapp-bucket
-```
-
-公開ブロック設定
-
-```sh
-awslocal s3api put-public-access-block \
-  --bucket imgapp-bucket \
-  --public-access-block-configuration '{
-    "BlockPublicAcls": true,
-    "IgnorePublicAcls": true,
-    "BlockPublicPolicy": true,
-    "RestrictPublicBuckets": true
-  }'
-```
-
-公開ブロック確認
-
-```sh
-awslocal s3api get-public-access-block --bucket imgapp-bucket
-```
-
-## 2. 初期データ投入
+## 4. 初期データ投入
 
 必要に応じて、S3バケットに初期ファイルをアップロードします。
 
@@ -172,7 +129,7 @@ awslocal s3 cp ./sample.jpg s3://imgapp-bucket/sample.jpg
 awslocal s3 ls s3://imgapp-bucket --recursive
 ```
 
-## 3. エンドポイント設定例
+## 5. エンドポイント設定例
 
 AWS SDKやCLIでLocalStackのS3を利用する場合、エンドポイントURLを `http://localhost:4566` に指定してください。
 
